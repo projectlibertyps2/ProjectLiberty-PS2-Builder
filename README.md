@@ -6,6 +6,8 @@ Builds a PlayStation 2 ISO of Liberty City from **your own PC copy of GTA IV**. 
 
 **No game files are included here.** The builder reads the copy installed on your computer and converts it there.
 
+https://www.youtube.com/watch?v=r-n6ASYxVGM
+
 <p align="center">
   <img src="images/screenshots/driving.gif" alt="Driving a taxi through Algonquin" width="400">
   <img src="images/screenshots/helicopter.gif" alt="Helicopter tour over Alderney City" width="400">
