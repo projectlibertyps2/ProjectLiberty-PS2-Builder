@@ -6,8 +6,6 @@ Builds a PlayStation 2 ISO of Liberty City from **your own PC copy of GTA IV**. 
 
 **No game files are included here.** The builder reads the copy installed on your computer and converts it there.
 
-https://www.youtube.com/watch?v=r-n6ASYxVGM
-
 <p align="center">
   <img src="images/screenshots/driving.gif" alt="Driving a taxi through Algonquin" width="400">
   <img src="images/screenshots/helicopter.gif" alt="Helicopter tour over Alderney City" width="400">
@@ -21,6 +19,7 @@ Project Liberty is **not a port of GTA IV** nor of **RAGE Engine**. It is an att
 - The city, characters, vehicles, animations and sounds are converted from your copy and heavily reduced: fewer polygons, smaller textures, simpler lighting.
 - Physics, driving, AI, police and menus are remade. They imitate the original and do not behave exactly like it.
 - **There is no story campaign, no missions and no multiplayer.** It is an open world to explore, with activities and a few cutscenes.
+- **VIDEO SHOWCASE**: vhttps://www.youtube.com/watch?v=r-n6ASYxVGM
 
 [What is in it](#what-is-in-it) · [Performance, draw distance and loading](#performance-draw-distance-and-loading) · [Known problems and what is missing](#known-problems-and-what-is-missing)
 
