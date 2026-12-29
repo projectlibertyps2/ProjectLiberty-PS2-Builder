@@ -1,0 +1,30 @@
+{
+ "comment": "What the PS2 engine can play today. The inventory and the compiler read this file; update it together with the engine.",
+ "friend": {"ig_roman": 0, "ig_littlejacob": 1, "ig_brucie": 2, "ig_michelle": 3},
+ "player": ["player"],
+ "vehicles": {"rom": 7},
+ "vehicles_source": "engine/tools/cars.py",
+ "cutscenes": {"intro": "CENA5 + CENA6", "rom1_b": "MANSAO", "show_1": "CABARE"},
+ "interiors": {"shitholerm": 3},
+ "mechanics": {
+  "drive": ["direct", "cars, bikes, boats and road map"],
+  "ride": ["direct", "one friend in the passenger seat, on foot or on the bike"],
+  "talk": ["direct", "speech from the original banks with subtitles"],
+  "goto": ["direct", "area conditions and radar marker"],
+  "enter_vehicle": ["direct", "car placed by the mission"],
+  "return": ["direct", "leave and come back to the vehicle"],
+  "eat_or_buy": ["adaptation", "the shops exist but do not report to a mission"],
+  "kill": ["adaptation", "people have health and reactions, but a mission cannot yet place an armed enemy with orders"],
+  "destroy": ["adaptation", "cars burn and explode; the mission needs a target vehicle"],
+  "steal": ["adaptation", "stealing works; the mission needs a target vehicle"],
+  "lose_police": ["adaptation", "stars exist; no condition for them in the mission file yet"],
+  "pick_up": ["adaptation", "objects lie on the street in the engine, but a mission cannot place one yet"],
+  "wait": ["direct", "timers"],
+  "phone": ["adaptation", "the phone exists; calls from a mission are not connected"],
+  "chase": ["unsupported", "no driver artificial intelligence that flees or follows along a recorded path"],
+  "follow": ["unsupported", "no driver artificial intelligence that leads the player"],
+  "protect": ["unsupported", "no allies that fight"],
+  "photo": ["unsupported", "no phone camera"],
+  "minigame_dance": ["unsupported", "no dancing or drinking game"]
+ }
+}

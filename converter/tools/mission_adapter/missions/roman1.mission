@@ -1,0 +1,67 @@
+# The Cousins Bellic, from the script roman1 of GTA IV. Every number, key and order below was read in that script (offset in brackets);
+# the texts and voices are only named here, the compiler takes them from the player's own copy of the game.
+mission roman1 from iv
+texts   ROMAN1
+speech  R1AUD
+source  26284 bytes, stages at 0x261f (drive) and 0x3135 (arrival)
+
+# ---- where things are (game coordinates) ----
+vehicle car rom 757.033 -215.885 4.619 heading 338          # [0x137b]
+friend  ig_roman                                            # [0x1450] sits beside the player
+place   home   903.045 -504.248 16.358 size 2.5 2.5 2.5     # [0x00bc]
+place   depot  814.308 -258.471 22.063 size 30 20 10        # [0x2c34]
+place   retry  759.562 -214.323 5.419                       # [0x2a95]
+camera  high   919.417 -485.705 20.740 pitch -7.286 heading 132.866 lens 35      # [0x3259]
+camera  low    919.848 -485.305 16.138 pitch 3.141 heading 132.866 lens 35       # [0x32af]
+clock   4 30                                                # [0x1c9b]
+
+# ---- what the PS2 version changes, and why ----
+adapt cutscene intro        -> before      : the intro is already the opening scene of the project (ship and dock); the mission begins where it ends
+adapt cutscene rom1_b       -> apartment   : same cutscene, converted for the project (MANSAO.DAT), with the apartment around it
+adapt interior shitholerm   -> 3           : the apartment is room 3 of the project
+adapt text HELP6            -> none        : speaks of the route line on the radar, which the project does not draw
+adapt text HELP5            -> none        : its second half is about the PC and PS3 control schemes
+adapt text DIPPED           -> none        : speaks of switching the headlights between full and dipped beam, a control the project does not have
+adapt speech R1_GO          -> on return   : the first pass through this branch is cut at once by R1_DIR in the original; here it is only said when the player comes back
+adapt condition friend_dead -> car on fire : the friend has no health of his own while seated
+adapt condition stuck       -> roof, side, no movement : the engine does not tell "hung" from "jammed"
+
+always
+  when friend_dead: fail FAIL1                              # [0x668d]
+  when car_wrecked: fail FAIL2                              # [0x669f]
+  when stuck: fail FAIL3                                    # [0x2ae5] 5 s on the roof, 40 s on the side, 60 s without moving
+  when !in_car, far car 100: fail FAIL4                     # [0x2696]
+  when !in_car, far car 50, away > 180000: fail FAIL4       # [0x26b7]
+
+state drive
+  when in_car, seen = 0: seen = 1; blip home; A = 0; B = 0
+  # leaving the car and coming back [0x1d2a, 0x2369]
+  when !in_car, seen = 1: seen = 2; back = 1; pause R1_B1AV1B; stop R1_DIR; blip car; say R1_BACK; marker off; goal = 0; told = 0; A = 0
+  when !in_car, seen = 2, !saying R1_BACK, A > 500, told = 0: show GODTEXT3 7500; A = 0; told = 1
+  when in_car, seen = 2: seen = 1; stop R1_BACK; say R1_GO; blip home; marker home; told = 0; A = 0
+  when in_car, back = 1, !talking, A > 200, goal = 0: show GODTEXT2 7500; A = 0; goal = 1
+  when in_car, back = 1, !talking, A > 3000, goal = 1: resume R1_B1AV1B; back = 0
+  # the briefing and the driving lessons [0x2da7]
+  when in_car, step = 0, B > 1700: say R1_DIR; B = 0; A = 0; marker home; step = 1
+  when in_car, step = 1, B > 500, !talking, A > 500: show GODTEXT2 7500; B = 0; step = 2
+  when in_car, step = 2, B > 3000: help HELP4; B = 0; step = 3
+  when in_car, step = 3, B > 9000: help HELP1; B = 0; step = 4
+  when in_car, step = 4, B > 9000: help HELP6; B = 0; step = 5
+  when in_car, step = 5, B > 9000: help HELP2; B = 0; step = 6
+  when in_car, step = 6, B > 9000: help HELP5; B = 0; step = 7
+  when in_car, step = 7, B > 9000: help DIPPED; B = 0; step = 8
+  when in_car, step > 3, chat = 0, !talking: say R1_B1AV1B; chat = 1
+  # passing the cab depot [0x2bfc]
+  when in_car, depot = 0, inside depot, held = 0, saying R1_B1AV1B: pause R1_B1AV1B; held = 1
+  when in_car, depot = 0, inside depot, !talking: say R1_DEPOT; depot = 1; A = 0
+  when in_car, depot = 0, held = 1, !inside depot, !talking: resume R1_B1AV1B; held = 0
+  when in_car, depot = 1, held = 1, A > 7500, !talking: resume R1_B1AV1B; held = 0
+  # home [0x2b6d]
+  when in_car, inside home: control off; marker off; go arrival
+
+state arrival
+  when seen < 10: seen = 10; stop R1_B1AV1B; stop R1_GO; camera high low 20000; say R1_SAFE; A = 0; B = 0         # [0x3215, 0x342b]
+  when seen = 10, A > 400, !talking: seen = 11; A = 0                                                              # [0x34d2]
+  when seen = 10, B > 1000, button: stop R1_SAFE; seen = 11; A = 0                                                 # [0x3135] the player may skip it
+  when seen = 11, A > 1500: seen = 12; fade out 1000                                                               # [0x3517, 0x3540]
+  when seen = 12, faded: blip none; pass
