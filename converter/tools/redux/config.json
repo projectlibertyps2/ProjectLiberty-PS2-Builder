@@ -1,0 +1,70 @@
+{
+  "jogo": "",
+  "saida": "builds/redux",
+  "ler": {
+    "textura_max": 256,
+    "processos": 8
+  },
+  "reduzir": {
+    "textura_px": 64,
+    "textura_px_prop": 32,
+    "textura_px_fachada": 128,
+    "fachada_altura_m": 60,
+    "fachada_repeticao_m": 10,
+    "textura_lado_min": 8,
+    "cores": 16,
+    "erro_cor_max": 14,
+    "erro_rel": 0.004,
+    "erro_min_m": 0.03,
+    "erro_max_m": 0.2,
+    "erro_prop_m": 0.05,
+    "prop_min_m": 1.5,
+    "peca_min_m": 0.8,
+    "escada_angulo_max": 42,
+    "arvore_tris": 70,
+    "arbusto_tris": 24,
+    "arbusto_altura_m": 4,
+    "uv_erro_max_m": 0.35,
+    "uv_esticar_max": 1.15,
+    "uv_area_ruim_max": 0.01,
+    "processos": 8,
+    "planta_tris": 60,
+    "textura_px_telao": 128,
+    "telao_area_m2": 40,
+    "teto_prop": 160,
+    "teto_lod": 900,
+    "teto_predio": 2500
+  },
+  "athena": {
+    "chunk_m": 32,
+    "lod_dist_min_m": 150,
+    "raio_detalhe_m": 30,
+    "raio_lod_m": 150,
+    "histerese_m": 10,
+    "fog_inicio_m": 45,
+    "fog_fim_m": 145,
+    "fog_peliculas": 8,
+    "orcamento_MB": 27,
+    "ms_por_quadro": 6,
+    "luz_aresta_m": 6,
+    "luz_forca": 1.3,
+    "corona_m": 1.1,
+    "ceu_dia": [
+      150,
+      172,
+      196
+    ],
+    "ceu_noite": [
+      14,
+      17,
+      34
+    ],
+    "ambiente_noite": [
+      0.17,
+      0.19,
+      0.3
+    ],
+    "fog_opacidade": 0.3,
+    "semaforo_m": 0.7
+  }
+}
