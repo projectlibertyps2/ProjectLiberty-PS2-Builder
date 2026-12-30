@@ -1,0 +1,44 @@
+/* Motorcycles of the missions (r88), included by cars.c after mission_cars.h. For the scripts of the game a motorcycle is a vehicle like the others, while here it belongs to vehicles.c. Each one takes a place of the cars, kept
+   far away and empty, so that everything that asks for a vehicle by its number finds it, and the numbers that count (place, speed) are in bk[]. Stopped or with Niko on it, the motorcycle is the one of vehicles.c;
+   with a driver of the mission or a recorded path, it follows what is computed here. */
+int bikeCrew(int c);
+static struct { u8 on, blades; float x, y, z, speed; } fly[NC];
+static void bikeLoad(int i) { Carro *c = &car[i]; c->x = bk[i].x; c->y = bk[i].y; c->z = bk[i].z; c->rumo = bk[i].r; c->vx = bk[i].vx; c->vz = bk[i].vz; c->arfa = bk[i].arfa; }
+static void bikeAway(int i) { Carro *c = &car[i]; c->x = 30000 + i * 40; c->z = 30000; c->y = 100; c->vx = c->vz = c->vy = c->arfa = c->giro = 0; c->noAr = 0; c->rig = 0; c->dano = bk[i].dead; }
+static int bikeSlot(int type, int v) { int i, m = -1; float md = -1; Carro *c; Tipo *t; float d[4];
+    for (i = 0; i < NC; i++) { float a = car[i].x - px, b = car[i].z - pz, q = car[i].vivo ? a * a + b * b : 1e12f; if (mCar[i] || i == dirigindo || (car[i].vivo && BIKE(i))) continue; if (q > md) { md = q; m = i; } } if (m < 0) return -1;
+    c = &car[m]; carGen_[m]++; memset(c, 0, sizeof *c); fogoCarroNovo(m); c->vivo = 1; c->tipo = BIKE0 + type; c->usado = 1; c->vaga = 40001; frozen_[m] = 0; guiado_[m] = 0; memset(&bk[m], 0, sizeof bk[m]); bk[m].v = v; memset(&fly[m], 0, sizeof fly[m]); bikeDims(type, d);
+    t = &tipos[BIKE0 + type]; memset(t, 0, sizeof *t); t->solo = d[0]; t->banco[0] = d[1]; t->banco[1] = d[2]; t->banco[2] = d[3]; t->hl = .36f; t->hc = 1.05f; posto = 1; bikeBind(v, 1); bikeAway(m); return m; }
+static int bikeMake(int type, float x, float y, float z, float r) { int v = bikeNew(type, x, y, z, r), i; if (v < 0) return -1; i = bikeSlot(type, v); if (i < 0) { bikeBind(v, 0); return -1; } bk[i].x = x; bk[i].y = y; bk[i].z = z; bk[i].r = r; return i; }
+static void bikeRelease(int i) { bikeBind(bk[i].v, 0); car[i].vivo = 0; }
+/* the motorcycle under Niko, also one of the street: the scripts ask for the vehicle he is in */
+int playerVeh(void) { int m, i; if (dirigindo >= 0) return dirigindo; if ((m = motoMontada()) < 0) return -1; for (i = 0; i < NC; i++) if (car[i].vivo && BIKE(i) && bk[i].v == m) return i; if ((i = bikeSlot(veiculoTipoDe(m), m)) >= 0) { bk[i].x = px; bk[i].y = py; bk[i].z = pz; bk[i].r = rumo; } return i; }
+void playerOut(void) { void persForaDoCarro(void); if (dirigindo >= 0) persForaDoCarro(); else if (motoMontada() >= 0) veiculoLarga(); }
+void playerInto(int i) { void persPoeNoCarro(int); if (i < 0 || i >= NC || !car[i].vivo) return; if (!BIKE(i)) { persPoeNoCarro(i); return; } playerOut(); px = bk[i].x; py = bk[i].y; pz = bk[i].z; rumo = yaw = bk[i].r; motoMonta(bk[i].v); }
+int playerCarState(int *c) { int persNoCarro(int *), k; if (dirigindo < 0 && motoMontada() >= 0 && (k = playerVeh()) >= 0) { *c = k; return 2; } return persNoCarro(c); }
+int carBike(int i) { return i >= 0 && i < NC && car[i].vivo && BIKE(i) && !FLIES(i) ? bk[i].v + 1 : 0; } int carFlies(int i) { return i >= 0 && i < NC && car[i].vivo && FLIES(i); }
+void bikePut(int i, float x, float y, float z) { bk[i].x = x; bk[i].y = y; bk[i].z = z; bk[i].vx = bk[i].vz = 0; bikeSet(bk[i].v, x, y, z, bk[i].r, 0, 0, 0, 0); if (bk[i].v == motoMontada()) { px = x; py = y; pz = z; } }
+void bikeKill(int i) { bk[i].dead = 1; car[i].dano = 1; bikeWreck(bk[i].v); }
+/* the driver of the mission at the handlebar: the same commands the cars get */
+static void bikeDrive(int i, float lx, u16 t, float dt) { Carro *c = &car[i]; float v = sqrtf(c->vx * c->vx + c->vz * c->vz), w, x, z, ax, az, g; if (t & PAD_R2) v += (v < 12 ? 7.5f : 4) * dt; if (t & (PAD_CROSS | PAD_L2)) { v -= 11 * dt; if (v < 0) v = 0; } v -= v * .05f * dt; if (v > 42) v = 42;
+    w = 9.5f / (v + 1.5f); if (w > 2.3f) w = 2.3f; if (v < .4f) w = t & PAD_R2 ? .8f : 0; c->giro = -lx * w; c->rumo += c->giro * dt; x = c->x + sinf(c->rumo) * v * dt; z = c->z + cosf(c->rumo) * v * dt; ax = x; az = z; paredes(&ax, c->y, &az); carrosEmpurra(&ax, c->y, &az); if (fabsf(ax - x) + fabsf(az - z) > .02f) { v *= .9f; x = ax; z = az; } c->vx = sinf(c->rumo) * v; c->vz = cosf(c->rumo) * v; c->x = x; c->z = z;
+    g = chao(x, z, c->y + 1.2f); if (g < -1e8f || g < c->y - 6) g = alturaRua(x, z, c->y); if (g > -1e8f) { float h = g - c->y; c->y = h > 0 || h > -.3f ? g : c->y - 7 * dt; { float a = v > 1 ? atan2f(h, v * dt + .05f) : 0; if (a > .5f) a = .5f; if (a < -.5f) a = -.5f; c->arfa += (a - c->arfa) * (1 - expf(-8 * dt)); } } }
+/* a helicopter with a pilot of the mission: goes to the place asked for, at the height asked for, leaning to where it speeds up; over the place it stays in the air */
+void carFly(int i, float x, float y, float z, float speed) { if (!carFlies(i)) return; fly[i].on = 1; fly[i].x = x; fly[i].y = y; fly[i].z = z; fly[i].speed = speed < 3 ? 3 : speed > 45 ? 45 : speed; } void carBlades(int i) { if (carFlies(i)) fly[i].blades = 1; }
+static void heliDrive(int i, float dt) { Carro *c = &car[i]; float dx = fly[i].x - c->x, dz = fly[i].z - c->z, dy = fly[i].y - c->y, d = sqrtf(dx * dx + dz * dz) + .01f, v = d * .5f, k = 1 - expf(-.8f * dt), ax, az, w, up; if (!fly[i].on) { dx = dz = dy = v = 0; } if (v > fly[i].speed) v = fly[i].speed; ax = (dx / d * v - c->vx) * k; az = (dz / d * v - c->vz) * k; c->vx += ax; c->vz += az; c->x += c->vx * dt; c->z += c->vz * dt; up = dy * .6f; if (up > 6) up = 6; if (up < -4) up = -4; c->y += up * dt;
+    if (d > 6 && v > 1) { w = atan2f(sinf(atan2f(dx, dz) - c->rumo), cosf(atan2f(dx, dz) - c->rumo)); if (w > .7f) w = .7f; if (w < -.7f) w = -.7f; c->rumo += w * dt; } if (dt > 0) { float a = -(ax * sinf(c->rumo) + az * cosf(c->rumo)) / dt * .05f; if (a > .3f) a = .3f; if (a < -.3f) a = -.3f; c->arfa += (a - c->arfa) * (1 - expf(-2 * dt)); } }
+static void heliStep(int i, float dt) { int k = bk[i].v, crew = bikeCrew(i), rec = pil[i] && pil[i]->rec; float q[7]; if (crew < 0 && !bk[i].dead) { heliCrew(k, 0); fly[i].on = fly[i].blades = 0; carDriveStop(i); crew = 0; } if (rec || (crew > 0 && fly[i].on)) { bikeLoad(i); if (rec) pilotStep(i, dt); else heliDrive(i, dt); if (frozen_[i]) { car[i].x = bk[i].x; car[i].y = bk[i].y; car[i].z = bk[i].z; }
+        bk[i].x = car[i].x; bk[i].y = car[i].y; bk[i].z = car[i].z; bk[i].r = car[i].rumo; bk[i].vx = car[i].vx; bk[i].vz = car[i].vz; bk[i].arfa = car[i].arfa; bikeSet(k, bk[i].x, bk[i].y, bk[i].z, bk[i].r, 0, 0, bk[i].arfa, 0); heliCrew(k, 1); } else if (fly[i].blades && !bk[i].dead) heliCrew(k, 1);
+    bikeGet(k, q); bk[i].x = q[0]; bk[i].y = q[1]; bk[i].z = q[2]; bk[i].r = q[3]; if (q[6] > 0) bk[i].dead = 1; bikeBind(k, 1); bikeAway(i); }
+static void bikesStep(float dt) { int i, k, m = motoMontada(); void bikeFallen(int c, float vx, float vz); int bikeCrew(int c);
+    for (i = 0; i < NC; i++) { float q[7], v, roll; if (!car[i].vivo || !BIKE(i)) continue; k = bk[i].v; veicTem(car[i].tipo - BIKE0);
+        if (k == m) { bikeGet(k, q); bk[i].x = q[0]; bk[i].y = q[1]; bk[i].z = q[2]; bk[i].r = q[3]; bk[i].vx = sinf(q[3]) * q[4]; bk[i].vz = cosf(q[3]) * q[4]; bikeBind(k, 1); bikeAway(i); continue; }
+        if (!mCar[i]) { float a = bk[i].x - px, b = bk[i].z - pz; if (a * a + b * b > 60 * 60) { bikeRelease(i); continue; } }
+        if (FLIES(i)) { heliStep(i, dt); continue; }
+        { int crew = bikeCrew(i); if (crew < 0) { float vx = bk[i].vx, vz = bk[i].vz; bikeFallen(i, vx, vz); carDriveStop(i); bikeBind(k, 1); bikeFall(k, bk[i].r, vx, vz); bk[i].vx = bk[i].vz = 0; bikeAway(i); continue; }
+          v = sqrtf(bk[i].vx * bk[i].vx + bk[i].vz * bk[i].vz); if (crew || (pil[i] && (pil[i]->rec || pil[i]->on)) || v > .3f) { float r0 = bk[i].r, w; bikeLoad(i);
+              if (pil[i] && (pil[i]->on || pil[i]->temp > 0)) pilotStep(i, dt); else if (!frozen_[i]) bikeDrive(i, 0, PAD_CROSS, dt); if (frozen_[i] && !(pil[i] && pil[i]->rec)) car[i].vx = car[i].vz = 0;
+              { Carro *c = &car[i]; bk[i].x = c->x; bk[i].y = c->y; bk[i].z = c->z; bk[i].r = c->rumo; bk[i].vx = c->vx; bk[i].vz = c->vz; bk[i].arfa = c->arfa; v = sqrtf(c->vx * c->vx + c->vz * c->vz); w = c->rumo - r0; w = dt > 0 ? atan2f(sinf(w), cosf(w)) / dt : 0; roll = -atanf(w * v / 9.8f) * .8f; if (roll > .8f) roll = .8f; if (roll < -.8f) roll = -.8f; bk[i].roll += (roll - bk[i].roll) * (1 - expf(-7 * dt)); }
+              bikeBind(k, crew ? 2 : 1); bikeSet(k, bk[i].x, bk[i].y, bk[i].z, bk[i].r, v, bk[i].roll, bk[i].arfa, dt); }
+          else { bikeGet(k, q); bk[i].x = q[0]; bk[i].y = q[1]; bk[i].z = q[2]; bk[i].r = q[3]; bk[i].vx = bk[i].vz = 0; bikeBind(k, 1); if (q[6] > 0) bk[i].dead = 1; } }
+        bikeAway(i); } }

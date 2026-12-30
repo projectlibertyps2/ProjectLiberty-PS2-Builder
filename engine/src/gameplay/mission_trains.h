@@ -1,0 +1,35 @@
+/* The trains of the missions (r88), included at the end of cars.c after mission_cars.h: they run on the tracks of the original (TRAINS.DAT). Each carriage is a vehicle of its own,
+   so everything a script asks of a vehicle (marks, seats, is it there) serves for it too; here they are only moved. The tracks stay in memory while there is a train. */
+#define NTRAIN 4
+#define CARRIAGE 17.7f
+typedef struct { float x, y, z; u32 station; } Rail;
+static struct { Rail *p; int n, closed, k, car[4], nc, stops, held, left; float u, v, cruise, wait; } train[NTRAIN];
+static Rail *railNext(int t, int *k, int step) { int n = train[t].n, i = *k + step; if (i < 0 || i >= n) { if (!train[t].closed) return 0; i = (i + n) % n; } *k = i; return &train[t].p[i]; }
+/* the place on the rails, b metres behind the first carriage */
+static void railAt(int t, float b, float *q) {
+    int k = train[t].k, j; float u = train[t].u - b; Rail *a, *c; for (;;) { float l; a = &train[t].p[k]; j = k; c = railNext(t, &j, 1); if (!c) { c = a; j = k; railNext(t, &j, -1); a = &train[t].p[j]; l = sqrtf((c->x - a->x) * (c->x - a->x) + (c->z - a->z) * (c->z - a->z)); u += l; k = j; continue; }
+        l = sqrtf((c->x - a->x) * (c->x - a->x) + (c->z - a->z) * (c->z - a->z)) + .001f; if (u < 0) { j = k; if (!railNext(t, &j, -1)) { u = 0; } else { Rail *d = &train[t].p[j]; u += sqrtf((a->x - d->x) * (a->x - d->x) + (a->z - d->z) * (a->z - d->z)); k = j; continue; } }
+        if (u > l && train[t].p + j != a) { int e = j; if (railNext(t, &e, 1)) { u -= l; k = j; continue; } u = l; } u /= l; q[0] = a->x + (c->x - a->x) * u; q[1] = a->y + (c->y - a->y) * u; q[2] = a->z + (c->z - a->z) * u; return; } }
+static void trainPlace(int t) { int i; for (i = 0; i < train[t].nc; i++) { Carro *c = &car[train[t].car[i]]; float f[3], b[3], dx, dz, l; if (!c->vivo) continue; railAt(t, i * CARRIAGE + 1.5f, f); railAt(t, i * CARRIAGE + 13.5f, b); dx = f[0] - b[0]; dz = f[2] - b[2]; l = sqrtf(dx * dx + dz * dz) + .001f;
+        c->x = (f[0] + b[0]) * .5f; c->y = (f[1] + b[1]) * .5f; c->z = (f[2] + b[2]) * .5f; c->rumo = atan2f(dx, dz); c->arfa = atan2f(f[1] - b[1], l); c->vx = dx / l * train[t].v; c->vz = dz / l * train[t].v; c->giro = 0; c->rig = 0; c->noAr = 0; c->vy = 0; c->trafego = 0; c->dano = 0; guiado_[c - car] = 1; } }
+static int trainNear(int t, float x, float y, float z) { int i, m = 0; float md = 1e18f; for (i = 0; i < train[t].n; i++) { Rail *a = &train[t].p[i]; float d = (a->x - x) * (a->x - x) + (a->z - z) * (a->z - z) + (a->y - y) * (a->y - y) * 4; if (d < md) { md = d; m = i; } } train[t].k = m; train[t].u = 0; return m; }
+int trainOf(int c) { int t, i; for (t = 0; t < NTRAIN; t++) for (i = 0; i < train[t].nc; i++) if (train[t].car[i] == c) return t; return -1; }
+void trainEnd(int t) { int i; if (t < 0 || t >= NTRAIN || !train[t].nc) return; for (i = 0; i < train[t].nc; i++) { int c = train[t].car[i]; guiado_[c] = 0; carSetMission(c, 0); car[c].vivo = 0; } free(train[t].p); memset(&train[t], 0, sizeof train[t]); }
+void trainsEnd(void) { int t; for (t = 0; t < NTRAIN; t++) trainEnd(t); }
+/* carriages: a short train, three for the one the shooters travel in; forward: in the order of the file. Returns the first carriage or -1 */
+int trainMake(int carriages, float x, float y, float z, int forward) {
+    int t, i, k, best = -1, bn = 0, bc = 0; u32 n, *d; u8 *q, *bq = 0; float bd = 1e18f; for (t = 0; t < NTRAIN && train[t].nc; t++); if (t == NTRAIN || nmal <= T_SUBWAY || !(d = leTudo("TRAINS.DAT"))) return -1;
+    n = d[1]; for (q = (u8 *)(d + 2), i = 0; i < (int)n; i++) { u32 *h = (u32 *)q; Rail *r = (Rail *)(q + 8); for (k = 0; k < (int)h[0]; k++) { float a = r[k].x - x, b = r[k].z - z, c = r[k].y - y, e = a * a + b * b + c * c * 4; if (e < bd - .25f) { bd = e; best = i; bq = (u8 *)r; bn = h[0]; bc = h[1]; } } q += 8 + h[0] * 16; }
+    if (best < 0 || !(train[t].p = malloc(bn * 16))) { free(d); return -1; } memcpy(train[t].p, bq, bn * 16); free(d); train[t].n = bn; train[t].closed = bc; if (!forward) for (i = 0; i < bn / 2; i++) { Rail a = train[t].p[i]; train[t].p[i] = train[t].p[bn - 1 - i]; train[t].p[bn - 1 - i] = a; }
+    trainNear(t, x, y, z); train[t].stops = 1; if (carriages > 4) carriages = 4; for (i = 0; i < carriages; i++) { int c = carMissionMake(T_SUBWAY, x + i * 30, y, z, 0); if (c < 0) break; train[t].car[train[t].nc++] = c; car[c].vaga = 40001; } if (!train[t].nc) { free(train[t].p); memset(&train[t], 0, sizeof train[t]); return -1; } trainPlace(t); return train[t].car[0]; }
+void trainSpeed(int t, float v, int cruise) { if (t < 0) return; if (cruise) train[t].cruise = v; else train[t].v = v; } void trainStops(int t, int on) { if (t >= 0) train[t].stops = on; } void trainHold(int t, int on) { if (t < 0) return; train[t].held = on; if (on) train[t].v = 0; else { train[t].wait = 0; train[t].left = train[t].k + 1; } }
+void trainTo(int t, float x, float y, float z) { if (t >= 0) { trainNear(t, x, y, z); trainPlace(t); } } int trainCarriage(int t, int i) { if (t < 0) return -1; if (i < 0 || i >= train[t].nc) i = train[t].nc - 1; return train[t].car[i]; }
+/* metres of rail to the next station; the first carriage stops at its mark. far: how much to look ahead */
+static float stationAhead(int t, float far) { int k = train[t].k, j; float d = -train[t].u; for (;;) { Rail *a = &train[t].p[k], *c; j = k; if (a->station && k + 1 != train[t].left && d >= -.6f) return d < 0 ? 0 : d; c = railNext(t, &j, 1); if (!c || d > far) return 1e6f; d += sqrtf((c->x - a->x) * (c->x - a->x) + (c->z - a->z) * (c->z - a->z)); k = j; } }
+int trainToStation(int t) { float d; if (t < 0 || train[t].held || train[t].wait > 0) return 0; d = stationAhead(t, 9000); return (int)(d / (train[t].v > 3 ? train[t].v : train[t].cruise > 3 ? train[t].cruise : 10) * 1000); }
+static void trainsStep(float dt) { int t; for (t = 0; t < NTRAIN; t++) if (train[t].nc) {
+        float want = train[t].cruise, d; if (!car[train[t].car[0]].vivo) { trainEnd(t); continue; } if (train[t].held) want = 0; else if (train[t].wait > 0) { want = 0; if ((train[t].wait -= dt) <= 0) train[t].left = train[t].k + 1; } else if (train[t].stops) { d = stationAhead(t, 120); if (d < 119) { float m = sqrtf(2 * 1.6f * d) + .15f; if (want > m) want = m; if (d < .5f) { want = train[t].v = 0; train[t].wait = 12; } } }
+        if (train[t].v < want) { train[t].v += 1.8f * dt; if (train[t].v > want) train[t].v = want; } else if (train[t].v > want) { train[t].v -= 3.2f * dt; if (train[t].v < want) train[t].v = want; }
+        train[t].u += train[t].v * dt; for (;;) { int j = train[t].k; Rail *a = &train[t].p[j], *c = railNext(t, &j, 1); float l; if (!c) { train[t].u = 0; train[t].v = train[t].cruise = 0; break; } l = sqrtf((c->x - a->x) * (c->x - a->x) + (c->z - a->z) * (c->z - a->z)); if (train[t].u < l) break; train[t].u -= l; train[t].k = j; if (train[t].left && train[t].left != j + 1) train[t].left = 0; }
+        trainPlace(t); } }
+int trainStopped(int c) { int t = trainOf(c); return t >= 0 && train[t].v < .3f; }
