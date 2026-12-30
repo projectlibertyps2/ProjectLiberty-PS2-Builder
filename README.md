@@ -230,7 +230,7 @@ It uses the C# compiler that comes with Windows; there is nothing to install.
 |---|---|
 | `source` | The builder window (C#) |
 | `converter` | The Python tools that convert the game data |
-| `engine` | The PS2 program (`LIBERTY.ELF`) and the PS2SDK sound driver (`AUDSRV.IRX`) |
+| `engine` | The PS2 program (`LIBERTY.ELF`), its [C source code](engine/README.md) and the PS2SDK sound driver (`AUDSRV.IRX`) |
 | `images` | Logo and icon |
 
 Command line: `ProjectLibertyBuilder.exe --auto "<GTA IV folder>" "<output folder>"`
@@ -241,4 +241,6 @@ Fan project, not affiliated with or endorsed by Rockstar Games, Take-Two Interac
 
 The ISO and the `work` folder contain data from your copy of the game. They are for your own use: **do not share them.**
 
-Built with [PS2SDK](https://github.com/ps2dev/ps2sdk).
+The code of this project is under the [MIT license](LICENSE). The license does not cover GTA IV, its files or anything converted from them, nor the clips and pictures of the game on this page.
+
+Built with [PS2SDK](https://github.com/ps2dev/ps2sdk), which has its own license; `AUDSRV.IRX` is part of it.

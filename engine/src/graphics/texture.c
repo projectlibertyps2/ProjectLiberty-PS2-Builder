@@ -1,0 +1,24 @@
+#include "engine.h"
+u16 *tref; s16 *tblk; u8 *tw, *th_; int blocosUsados, semVram;
+static u8 ocupado[NBLOCOS];
+// ---- texturas: ficam na VRAM enquanto algum chunk carregado usa
+int vaoT4(int w, int h) { static const u8 tb[4] = {0, 2, 8, 10}; int m = 0, x, y; for (y = 0; y < (h + 15) / 16; y++) for (x = 0; x < (w + 31) / 32; x++) { int k = tb[x] + (y & 1) + ((y >> 1) & 1) * 4 + (y >> 2) * 16; if (k > m) m = k; } return m + 2; } // +1 para a paleta
+static int aloca(int n) { static int ini = 0; int v, i, c; for (v = 0; v < 2; v++) { c = 0; for (i = v ? 0 : ini; i < NBLOCOS; i++) { c = ocupado[i] ? 0 : c + 1; if (c == n) { i -= n - 1; memset(ocupado + i, 1, n); blocosUsados += n; ini = i + n; return i; } } } return -1; }
+/* o fim da VRAM guarda as imagens do loading enquanto elas aparecem */
+int texReserva(int liga) { static int tem; int i, a = 15296 - BLOCO_TEX; if (!liga) { if (tem) { memset(ocupado + a, 0, NBLOCOS - a); blocosUsados -= NBLOCOS - a; tem = 0; } return 0; } if (tem) return 1; for (i = a; i < NBLOCOS; i++) if (ocupado[i]) return 0; memset(ocupado + a, 1, NBLOCOS - a); blocosUsados += NBLOCOS - a; return tem = 1; }
+/* preto e branco ao vivo (morte): as cores saem das paletas, entao a cena continua em movimento e o quadro nao custa nada a mais */
+int cinza; static u8 (*palP)[64]; static u16 *palDe, palLivre[3072]; static int npalL;
+static void palCinza(u8 *p_) { int k; for (k = 0; k < 64; k += 4) p_[k] = p_[k + 1] = p_[k + 2] = (u8)((p_[k] * 77 + p_[k + 1] * 151 + p_[k + 2] * 28) >> 8); }
+static void palGuarda(int t, const u8 *p_) { if (!palP || !npalL) return; palDe[t] = palLivre[--npalL]; memcpy(palP[palDe[t]], p_, 64); }
+static void palSolta(int t) { if (palP && palDe[t] != 0xFFFF) { palLivre[npalL++] = palDe[t]; palDe[t] = 0xFFFF; } }
+static int ntexT;
+void cinzaLiga(int liga) { int t; static u8 pv[64] __attribute__((aligned(16))); if (cinza == liga || !palP) return; cinza = liga; for (t = 0; t < ntexT; t++) if (tref[t] && tblk[t] >= 0 && palDe[t] != 0xFFFF) { memcpy(pv, palP[palDe[t]], 64); if (liga) palCinza(pv); sobe(tblk[t] + BLOCO_TEX + vaoT4(tw[t], th_[t]) - 1, 1, 0, 8, 2, pv, 64); } }
+int texPega(const TexD *d) { int t = d->id, v3_ = 0; PF(int z_ = d->w * d->h / 2 + 80; if (tref[t]) { pf.txR++; pf.txRB += z_; } else { pf.txN++; pf.txNB += z_; }); if (tref[t]) { tref[t]++; return (sizeof(TexD) + d->w * d->h / 2 + 15) & ~15; } tref[t] = 1; tw[t] = d->w; th_[t] = d->h; int n = vaoT4(d->w, d->h), b = aloca(n), by = d->w * d->h / 2; tblk[t] = b; if (b < 0) semVram++; else { b += BLOCO_TEX; { static u8 pv[64] __attribute__((aligned(16))); int k, v_ = vidroTex ? vidroTex[t] : 0; v3_ = v_ == 3; if (v3_) { for (k = 0; k < 64; k++) pv[k] = (k & 3) == 3 ? 104 : 104 + (k >> 2) * 4 + (k & 3) * 4; } else for (k = 0; k < 64; k++) pv[k] = v_ && (k & 3) == 3 ? (d->pal[k] ? (v_ == 2 ? 104 : 46) : 0) : d->pal[k]; /* 2: vidro fosco das fachadas, deixa passar so um pouco */ palGuarda(t, pv); if (cinza) palCinza(pv); sobe(b + n - 1, 1, 0, 8, 2, pv, 64); } if (v3_) { static u8 fp_[8192] __attribute__((aligned(16))); static int feito; if (!feito) { int i_, r_ = 77; feito = 1; for (i_ = 0; i_ < 8192; i_++) { r_ = r_ * 1103515245 + 12345; int a_ = 7 + ((i_ & 31) % 7 < 3) + (r_ >> 28 & 1); fp_[i_] = a_ | a_ << 4; } } sobe(b, 2, 0x14, d->w, d->h, fp_, by); } else sobe(b, 2, 0x14, d->w, d->h, d->px, by); } return (sizeof(TexD) + by + 15) & ~15; }
+#ifdef MEDIDOR
+/* texturas na VRAM agora: unicas, quantas servem a mais de um modelo e quanto upload/VRAM isso economiza */
+void texEstat(int *u, int *c, int *e) { int t; *u = *c = *e = 0; for (t = 0; t < ntexT; t++) if (tref[t]) { (*u)++; if (tref[t] > 1) { (*c)++; *e += (tref[t] - 1) * (tw[t] * th_[t] / 2 + 80) >> 10; } } }
+#endif
+void texSolta(int t) { if (--tref[t]) return; palSolta(t); if (tblk[t] >= 0) { int n = vaoT4(tw[t], th_[t]); memset(ocupado + tblk[t], 0, n); blocosUsados -= n; } else semVram--; tblk[t] = -1; }
+u8 *vidroTex, *vidroCh; int passeVidro;
+int texExtra; /* texturas do EXTRA.DAT, depois das do mapa e das dos modelos */
+void texInicia(int n) { { u8 *v = leTudo("VIDROS.DAT"); if (v && n) { u32 i, q = *(u32 *)v; u16 *l = (u16 *)(v + 4); vidroTex = calloc(n + 5900 + texExtra, 1); for (i = 0; i < q; i++) if (l[i] < n) vidroTex[l[i]] = 1; { u32 *m_ = (u32 *)(l + q + (q & 1)), q2 = *m_; u16 *l2 = (u16 *)(m_ + 1); for (i = 0; i < q2 && q2 < 4000; i++) if (l2[i] < n) vidroTex[l2[i]] = 3; } } free(v); } n += 5900 + texExtra; tref = calloc(n, 2); tblk = malloc(n * 2); memset(tblk, 0xFF, n * 2); tw = calloc(n, 1); th_ = calloc(n, 1); ntexT = n; { extern int vidroExtra; if (vidroExtra) { if (!vidroTex) vidroTex = calloc(n, 1); vidroTex[n - vidroExtra] = 2; } } palP = malloc(3072 * 64); palDe = malloc(n * 2); memset(palDe, 0xFF, n * 2); for (npalL = 0; npalL < 3072; npalL++) palLivre[npalL] = npalL; }
